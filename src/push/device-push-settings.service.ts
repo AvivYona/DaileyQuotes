@@ -190,3 +190,28 @@ export const bulkDeletePushSettings = async (
   const result = await model.deleteMany({ _id: { $in: ids } }).exec();
   return { deletedCount: result.deletedCount ?? 0 };
 };
+
+// Every registered token, for broadcast announcements (with or without a daily quote).
+export const listAllPushTokens = async (): Promise<string[]> => {
+  await connectToDatabase();
+  const model = getModel();
+  const tokens = (await model.distinct('expoPushToken').exec()) as unknown[];
+  return tokens.filter((t): t is string => typeof t === 'string' && t.length > 0);
+};
+
+export const countPushTokens = async (): Promise<number> => {
+  await connectToDatabase();
+  return getModel().countDocuments().exec();
+};
+
+// Delete devices by token: the ones Expo reported as DeviceNotRegistered.
+export const deletePushSettingsByTokens = async (
+  tokens: string[],
+): Promise<number> => {
+  if (!tokens.length) return 0;
+  await connectToDatabase();
+  const result = await getModel()
+    .deleteMany({ expoPushToken: { $in: tokens } })
+    .exec();
+  return result.deletedCount ?? 0;
+};

@@ -5,6 +5,8 @@ import { QuotesModule } from './quotes/quotes.module';
 import { BackgroundsModule } from './backgrounds/backgrounds.module';
 import { AppConfigModule } from './app-config/app-config.module';
 import { DedicationsModule } from './dedications/dedications.module';
+import { GirsaDedicationsModule } from './girsa-dedications/girsa-dedications.module';
+import { PushBroadcastsModule } from './push-broadcasts/push-broadcasts.module';
 import { databaseConfig } from './config/database.config';
 
 @Module({
@@ -25,6 +27,8 @@ import { databaseConfig } from './config/database.config';
     BackgroundsModule,
     AppConfigModule,
     DedicationsModule,
+    GirsaDedicationsModule,
+    PushBroadcastsModule,
   ],
   controllers: [],
   providers: [],

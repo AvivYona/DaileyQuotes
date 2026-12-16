@@ -21,6 +21,8 @@ provider:
       allowedOrigins:
         - https://emuna-a82b3.web.app
         - https://emuna-a82b3.firebaseapp.com
+        - https://girsa-3d6bf.web.app
+        - https://girsa-3d6bf.firebaseapp.com
       allowedHeaders:
         - Content-Type
       allowedMethods:
@@ -144,6 +146,38 @@ functions:
       - httpApi:
           path: /admin/dedications/{id}
           method: patch
+      # Girsa's dedications (a separate app): its site's calendar and requests, the app's line of the day, the admin app.
+      - httpApi:
+          path: /girsa/dedications/calendar
+          method: get
+      - httpApi:
+          path: /girsa/dedications/today
+          method: get
+      - httpApi:
+          path: /girsa/dedications
+          method: post
+      - httpApi:
+          path: /admin/girsa-dedications
+          method: get
+      - httpApi:
+          path: /admin/girsa-dedications/{id}/approve
+          method: post
+      - httpApi:
+          path: /admin/girsa-dedications/{id}/reject
+          method: post
+      # Push announcements from the admin app: to one device, or queued for everyone.
+      - httpApi:
+          path: /admin/push/devices
+          method: get
+      - httpApi:
+          path: /admin/push/broadcasts
+          method: get
+      - httpApi:
+          path: /admin/push/send
+          method: post
+      - httpApi:
+          path: /admin/push/broadcasts/{id}/cancel
+          method: post
   saveUserPush:
     handler: dist/handlers/saveUserPush.handler
     events:
@@ -167,6 +201,15 @@ functions:
           path: disable-daily-quote
           method: post
           cors: true
+  # Sends the broadcasts queued from the admin app (to every device takes longer
+  # than the API's 30s). Holds off on Shabbat and Yom Tov.
+  sendBroadcasts:
+    handler: dist/handlers/sendBroadcasts.handler
+    timeout: 600
+    events:
+      - schedule:
+          rate: cron(0/1 * * * ? *)
+          enabled: ${self:custom.sendSchedulesEnabled.${sls:stage}, false}
   sendScheduledPushes:
     handler: dist/handlers/sendScheduledPushes.handler
     timeout: 60

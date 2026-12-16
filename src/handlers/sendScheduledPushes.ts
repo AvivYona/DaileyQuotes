@@ -12,8 +12,11 @@ import { QuotesService } from '../quotes/quotes.service';
 import { connectToDatabase } from '../database/connection';
 import { isShabbatOrYomTov } from '../common/shabbat-restriction';
 import { tokenSuffix } from '../push/logging';
-
-type SendResult = { ok: boolean; reason?: string; unregistered?: boolean };
+import {
+  EXPO_CHUNK_SIZE,
+  EXPO_SEND_CONCURRENCY,
+  sendExpoChunk,
+} from '../push/expo';
 
 type QuoteForPush = {
   _id: string;
@@ -84,26 +87,6 @@ const mapQuoteForPush = (quote: any): QuoteForPush => {
   };
 };
 
-// Expo accepts up to 100 messages per push request.
-const EXPO_CHUNK_SIZE = 100;
-
-// How many chunks to send to Expo at the same time. Kept low so we stay well
-// under Expo's ~600 notifications/second guidance and don't self-inflict 429s
-// at popular send times. Transient rate-limit hits are also retried below.
-const EXPO_SEND_CONCURRENCY = 6;
-
-// A single chunk is retried on transient failures (network error, 429, 5xx) so
-// one blip doesn't fail all 100 devices in it. Per-message ticket errors like
-// DeviceNotRegistered are terminal and are NOT retried.
-const MAX_SEND_ATTEMPTS = 3;
-const BASE_BACKOFF_MS = 500;
-const RETRYABLE_STATUS = new Set([429, 500, 502, 503, 504]);
-
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-const backoffDelay = (attempt: number) =>
-  BASE_BACKOFF_MS * 2 ** (attempt - 1) + Math.floor(Math.random() * 250);
-
 type ExpoMessage = {
   to: string;
   title: string;
@@ -139,79 +122,6 @@ const buildExpoMessage = (
     authorId: quote.author?._id,
   },
 });
-
-// Sends one chunk (<=100 messages) and returns a per-message result, aligned by
-// index. Retries the whole chunk on transient failures with exponential backoff.
-const sendExpoChunk = async (
-  messages: ExpoMessage[],
-): Promise<SendResult[]> => {
-  let lastReason = 'send failed';
-
-  for (let attempt = 1; attempt <= MAX_SEND_ATTEMPTS; attempt++) {
-    try {
-      const response = await fetch('https://exp.host/--/api/v2/push/send', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(messages),
-      });
-
-      if (response.ok) {
-        const result = await response.json();
-        const tickets = Array.isArray(result?.data) ? result.data : null;
-        if (!tickets) {
-          return messages.map(() => ({
-            ok: false,
-            reason: 'unexpected response shape',
-          }));
-        }
-
-        return messages.map((_, index) => {
-          const ticket = tickets[index];
-          if (ticket?.status === 'ok') {
-            return { ok: true };
-          }
-          const errorCode = ticket?.details?.error;
-          const reason = ticket?.message ?? errorCode ?? 'expo error';
-          // A dead token: the app was uninstalled or the token expired. Terminal.
-          return {
-            ok: false,
-            reason,
-            unregistered: errorCode === 'DeviceNotRegistered',
-          };
-        });
-      }
-
-      // Non-2xx. Retry the transient ones (rate limit / server errors); other
-      // statuses (e.g. 400) won't get better on retry, so fail fast.
-      lastReason = `http ${response.status}`;
-      // Drain the body so the socket can be reused.
-      await response.text().catch(() => undefined);
-      if (
-        !RETRYABLE_STATUS.has(response.status) ||
-        attempt === MAX_SEND_ATTEMPTS
-      ) {
-        return messages.map(() => ({ ok: false, reason: lastReason }));
-      }
-
-      const retryAfter = Number(response.headers.get('retry-after'));
-      const wait =
-        Number.isFinite(retryAfter) && retryAfter > 0
-          ? retryAfter * 1000
-          : backoffDelay(attempt);
-      await sleep(wait);
-    } catch (error) {
-      lastReason = error instanceof Error ? error.message : 'fetch failed';
-      if (attempt === MAX_SEND_ATTEMPTS) {
-        return messages.map(() => ({ ok: false, reason: lastReason }));
-      }
-      await sleep(backoffDelay(attempt));
-    }
-  }
-
-  return messages.map(() => ({ ok: false, reason: lastReason }));
-};
 
 export const handler: ScheduledHandler = async () => {
   const startedAt = Date.now();

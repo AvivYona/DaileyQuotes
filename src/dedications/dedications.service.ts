@@ -16,10 +16,8 @@ import {
 /** A date can be asked for up to a week ahead. */
 export const MAX_DAYS_AHEAD = 7;
 const MAX_RANGE_DAYS = 31;
-/** The whole line shown in the app: it has to fit the home screen's button on two lines. */
-export const MAX_TEXT = 56;
-/** The names after a prefix ("לזיווג הגון של " is the longest, 15). */
-const MAX_NAMES = 40;
+/** The whole line shown in the app, prefix included: longer would be cut on the home screen's button. */
+export const MAX_TEXT = 38;
 
 const PREFIX: Record<DedicationKind, string> = {
   neshama: 'לעילוי נשמת',
@@ -54,6 +52,24 @@ function isRealDate(date: unknown): date is string {
 }
 
 /** Trimmed, single-spaced, without markup characters; undefined when empty. */
+/** Yom tov in Israel, by Hebrew month and day: the app is closed then, as on Shabbat. */
+const YOM_TOV: Record<string, number[]> = { Tishri: [1, 2, 10, 15, 22], Nisan: [15, 21], Sivan: [6] };
+const hebrewParts = new Intl.DateTimeFormat('en-u-ca-hebrew', { timeZone: 'UTC', day: 'numeric', month: 'long' });
+
+function isClosed(date: string): boolean {
+  const d = new Date(`${date}T12:00:00Z`);
+  if (d.getUTCDay() === 6) return true;
+  const parts = hebrewParts.formatToParts(d);
+  const month = parts.find((p) => p.type === 'month')?.value ?? '';
+  const day = Number(parts.find((p) => p.type === 'day')?.value);
+  return (YOM_TOV[month] ?? []).includes(day);
+}
+
+/** Closed all day and the next too (Rosh Hashana's first day, a chag on Friday): no one would see it. */
+function unseen(date: string): boolean {
+  return isClosed(date) && isClosed(addDays(date, 1));
+}
+
 function clean(value: unknown, max: number): string | undefined {
   if (typeof value !== 'string') return undefined;
   const text = value.replace(/[<>{}]/g, '').replace(/\s+/g, ' ').trim();
@@ -131,12 +147,14 @@ export class DedicationsService {
     const today = israelToday();
     if (date < today) throw new BadRequestException('התאריך כבר עבר');
     if (date > addDays(today, MAX_DAYS_AHEAD)) throw new BadRequestException('אפשר לשריין עד שבוע קדימה');
+    if (unseen(date)) throw new BadRequestException('ביום הזה האפליקציה סגורה כל היום. בחרו יום אחר.');
     const kind = DEDICATION_KINDS.includes(body.kind as DedicationKind) ? (body.kind as DedicationKind) : null;
     if (!kind) throw new BadRequestException('סוג ההקדשה לא תקין');
     const names = clean(body.names, 200);
     if (!names) throw new BadRequestException('חסר למי ההקדשה');
-    if (names.length > (kind === 'other' ? MAX_TEXT : MAX_NAMES)) {
-      throw new BadRequestException('הנוסח ארוך מדי, כדי שייכנס באפליקציה. נסו לקצר.');
+    const text = kind === 'other' ? names : `${PREFIX[kind]} ${names}`;
+    if (text.length > MAX_TEXT) {
+      throw new BadRequestException(`הנוסח ארוך מדי לאפליקציה (עד ${MAX_TEXT} תווים בכל השורה). נסו לקצר.`);
     }
     const requesterName = clean(body.requesterName, 40);
     if (!requesterName) throw new BadRequestException('חסר השם שלכם');
@@ -149,7 +167,6 @@ export class DedicationsService {
     const taken = await this.model.exists({ date, ...this.activeFilter() });
     if (taken) throw new ConflictException('התאריך הזה כבר תפוס');
 
-    const text = kind === 'other' ? names : `${PREFIX[kind]} ${names}`;
     const created = await this.model.create({
       date,
       kind,
