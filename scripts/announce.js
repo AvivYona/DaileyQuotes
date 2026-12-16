@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sends a saved announcement (see MESSAGES), then checks delivery receipts.
-// --message=<name> is required: android, v2, girsa, hanukkah, story, ideas.
+// --message=<name> is required: android, v2, girsa, hanukkah, story, ideas, update.
 // story and ideas also have their own scripts: announce-story.js, announce-ideas.js.
 //
 // Usage:
@@ -30,8 +30,8 @@ MESSAGES.v2 = {
 // Saved for later (2026-11-29): launch of Girsa, the free AI learning app.
 // Tapping opens Emuna, so the text tells people to search the store.
 MESSAGES.girsa = {
-  title: 'חדש: גירסא 📖',
-  body: 'עבדנו עליה הרבה זמן, בשבילכם. מקום שקט ללמוד בו, עם יונה, עוזר AI שמסביר לכם כל קטע, בחינם. חפשו "גירסא" בחנות ותפיצו למשפחה ולחברים 💙',
+  title: 'לאמונה יש אחות חדשה 💫',
+  body: 'גירסא: ללמוד בנוחות, עם יונה שמסביר לכם כל קטע. חפשו "גירסא" בחנות ✨',
   sound: 'default',
   priority: 'high',
   channelId: 'daily-quotes',
@@ -74,8 +74,8 @@ MESSAGES.story = {
 // (data.kind 'feedback-ideas'); older apps as above. Send separately from
 // the story message, on another day.
 MESSAGES.ideas = {
-  title: 'מה היה עוזר לכם עוד יותר? 💡',
-  body: 'יש לכם רעיון או הצעה לשיפור באמונה? הקישו כאן וספרו לנו',
+  title: 'מה הדבר הבא באמונה? 🤔',
+  body: 'אם אתם הייתם מחליטים, מה היה נכנס לעדכון הבא? הקישו וספרו לנו',
   sound: 'default',
   priority: 'high',
   channelId: 'daily-quotes',
@@ -84,9 +84,20 @@ MESSAGES.ideas = {
     topic: 'feedback-ideas-2026-12',
     author: 'אמונה',
     description:
-      'יש לכם רעיון, משהו שחסר לכם או משהו שלא עבד כמו שצריך?\n' +
-      'כתבו לנו ל־emunaapp@gmail.com, כל הצעה נקראת בעיון 💡',
+      'אם אתם הייתם מחליטים, מה היה נכנס לעדכון הבא של אמונה?\n' +
+      'כתבו לנו ל־emunaapp@gmail.com, כל הצעה נקראת',
   },
+};
+
+// Saved for later (2026-12-09): the update built from the "ideas" suggestions
+// (prayer reminders, siddur, more quotes). Title + body only, like v2.
+MESSAGES.update = {
+  title: 'ביקשתם, הקשבנו 🙏',
+  body: 'חדש: תזכורות למודה אני, קריאת שמע ותפילה, חיזוק אישי, מצווה יומית, פנינים וסידור. עדכנו מהחנות ✨',
+  sound: 'default',
+  priority: 'high',
+  channelId: 'daily-quotes',
+  data: { kind: 'announcement', topic: 'update-2026-12-prayers' },
 };
 
 MESSAGES.android = {

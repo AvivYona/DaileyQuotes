@@ -15,6 +15,17 @@ provider:
     PORT: 3000
   iam:
     role: arn:aws:iam::551566338738:role/emuna-lambda-rule
+  # The dedication page on the site calls the API from the browser.
+  httpApi:
+    cors:
+      allowedOrigins:
+        - https://emuna-a82b3.web.app
+        - https://emuna-a82b3.firebaseapp.com
+      allowedHeaders:
+        - Content-Type
+      allowedMethods:
+        - GET
+        - POST
 
 custom:
   # Production runs on the default stage "dev" (the app calls .../dev/save-user-push).
@@ -110,6 +121,28 @@ functions:
           method: get
       - httpApi:
           path: /app-config
+          method: patch
+      # Dedications: the site's calendar and requests, the app's line of the day, and the admin app.
+      - httpApi:
+          path: /dedications/calendar
+          method: get
+      - httpApi:
+          path: /dedications/today
+          method: get
+      - httpApi:
+          path: /dedications
+          method: post
+      - httpApi:
+          path: /admin/dedications
+          method: get
+      - httpApi:
+          path: /admin/dedications/{id}/approve
+          method: post
+      - httpApi:
+          path: /admin/dedications/{id}/reject
+          method: post
+      - httpApi:
+          path: /admin/dedications/{id}
           method: patch
   saveUserPush:
     handler: dist/handlers/saveUserPush.handler
