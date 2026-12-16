@@ -43,8 +43,16 @@ export class GirsaDedicationsService {
   /** A day's approved dedication for the app, without the contact. */
   async ofDay(date: unknown) {
     const day = isRealDay(date) ? date : israelToday();
-    const found = await this.model.findOne({ date: day, status: 'approved' }, { kind: 1, gender: 1, name: 1, parent: 1 }).lean().exec();
-    return { date: day, dedication: found ? { kind: found.kind, gender: found.gender, name: found.name, parent: found.parent } : null };
+    const found = await this.model.findOne({ date: day, status: 'approved' }, { kind: 1, gender: 1, name: 1, parent: 1, text: 1 }).lean().exec();
+    if (!found) return { date: day, dedication: null };
+    // "other" is the giver's own line; the rest the app words itself, in its language (an app that does not know a
+    // kind yet shows nothing for it, never a wrong line)
+    return {
+      date: day,
+      dedication:
+        found.kind === 'other' ? { kind: found.kind, text: found.text }
+        : { kind: found.kind, gender: found.gender, name: found.name, parent: found.parent },
+    };
   }
 
   async request(body: unknown, address: string) {
@@ -61,7 +69,11 @@ export class GirsaDedicationsService {
     if (sent >= MAX_REQUESTS_PER_DAY) throw new HttpException('too_many', 429);
     const current = await this.model.find({ date: input.date, ...this.holdingFilter() }).lean().exec();
     if (current.some((d) => holdsDay(d, Date.now()))) throw new ConflictException('taken');
-    await this.model.create({ ...input, text: girsaLine(input.kind, input.gender, input.name, input.parent), ipHash, status: 'pending' });
+    const record =
+      input.kind === 'other' ?
+        { date: input.date, kind: input.kind, text: input.custom, contact: input.contact }
+      : { ...input, text: girsaLine(input.kind, input.gender, input.name, input.parent) };
+    await this.model.create({ ...record, ipHash, status: 'pending' });
     return { ok: true, date: input.date };
   }
 

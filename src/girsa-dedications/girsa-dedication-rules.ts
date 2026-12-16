@@ -4,8 +4,14 @@
  * (Girsa/constants/strings.ts, dedicationLine) and its site's
  * (Girsa/public/dedicate.js): change them together.
  */
-export const GIRSA_KINDS = ['refuah', 'neshama', 'hatzlacha', 'zivug', 'bracha', 'zera'] as const;
+export const GIRSA_KINDS = [
+  'refuah', 'neshama', 'hatzlacha', 'zivug', 'bracha', 'zera', 'zchut', 'parnasa', 'shalom_bayit', 'other',
+] as const;
 export type GirsaKind = (typeof GIRSA_KINDS)[number];
+/** The kinds written as a name and a mother's name; "other" is the whole line in the giver's own words. */
+export type GirsaNamedKind = Exclude<GirsaKind, 'other'>;
+/** The longest own-words line: about as long as the longest named one, so it fits the app's strip. */
+export const MAX_CUSTOM = 60;
 
 /** A day can be asked for up to a week ahead. */
 export const MAX_DAYS_AHEAD = 7;
@@ -14,17 +20,12 @@ export const PENDING_HOLD_MS = 3 * 24 * 60 * 60 * 1000;
 /** Requests one address may send in a day. */
 export const MAX_REQUESTS_PER_DAY = 3;
 
-export type GirsaInput = {
-  date: string;
-  kind: GirsaKind;
-  gender: 'm' | 'f';
-  name: string;
-  parent: string;
-  contact: string;
-};
+export type GirsaInput =
+  | { date: string; kind: GirsaNamedKind; gender: 'm' | 'f'; name: string; parent: string; contact: string }
+  | { date: string; kind: 'other'; custom: string; contact: string };
 
 /** The reason a request is refused: the site says it in Hebrew. */
-export type GirsaRefusal = 'bad_date' | 'bad_kind' | 'bad_gender' | 'bad_name' | 'bad_parent' | 'bad_contact';
+export type GirsaRefusal = 'bad_date' | 'bad_kind' | 'bad_gender' | 'bad_name' | 'bad_parent' | 'bad_custom' | 'bad_contact';
 
 export class GirsaRequestError extends Error {
   constructor(readonly code: GirsaRefusal) {
@@ -34,6 +35,8 @@ export class GirsaRequestError extends Error {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const NAME = /^[\p{L}\p{M}][\p{L}\p{M} '"׳״.\-]*$/u;
+/** Own words: letters first, then letters, digits and the punctuation of a dedication; no links or markup. */
+const CUSTOM = /^[\p{L}\p{M}][\p{L}\p{M}\d '"׳״.,:!()\-]*$/u;
 const PHONE = /^\+?[\d\s\-()]{7,20}$/;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,100}\.[^\s@]{2,20}$/;
 
@@ -60,6 +63,14 @@ export function cleanName(v: unknown): string | null {
   return s;
 }
 
+/** A line in the giver's own words: spaces tidied, 4 to MAX_CUSTOM characters. */
+export function cleanCustom(v: unknown): string | null {
+  if (typeof v !== 'string') return null;
+  const s = v.normalize('NFC').replace(/\s+/g, ' ').trim();
+  if (s.length < 4 || s.length > MAX_CUSTOM || !CUSTOM.test(s)) return null;
+  return s;
+}
+
 export function cleanContact(v: unknown): string | null {
   if (typeof v !== 'string') return null;
   const s = v.trim();
@@ -73,6 +84,13 @@ export function parseGirsaRequest(body: unknown, today: string): GirsaInput {
   const date = b.date;
   if (!isRealDay(date) || date < addDays(today, -1) || date > addDays(today, MAX_DAYS_AHEAD)) throw new GirsaRequestError('bad_date');
   if (typeof b.kind !== 'string' || !(GIRSA_KINDS as readonly string[]).includes(b.kind)) throw new GirsaRequestError('bad_kind');
+  if (b.kind === 'other') {
+    const custom = cleanCustom(b.text);
+    if (!custom) throw new GirsaRequestError('bad_custom');
+    const contact = cleanContact(b.contact);
+    if (!contact) throw new GirsaRequestError('bad_contact');
+    return { date, kind: 'other', custom, contact };
+  }
   if (b.gender !== 'm' && b.gender !== 'f') throw new GirsaRequestError('bad_gender');
   const name = cleanName(b.name);
   if (!name) throw new GirsaRequestError('bad_name');
@@ -80,11 +98,11 @@ export function parseGirsaRequest(body: unknown, today: string): GirsaInput {
   if (!parent) throw new GirsaRequestError('bad_parent');
   const contact = cleanContact(b.contact);
   if (!contact) throw new GirsaRequestError('bad_contact');
-  return { date, kind: b.kind as GirsaKind, gender: b.gender, name, parent, contact };
+  return { date, kind: b.kind as GirsaNamedKind, gender: b.gender, name, parent, contact };
 }
 
 /** The line in Hebrew, as the app shows it after "הלימוד היום מוקדש". */
-export function girsaLine(kind: GirsaKind, gender: 'm' | 'f', name: string, parent: string): string {
+export function girsaLine(kind: GirsaNamedKind, gender: 'm' | 'f', name: string, parent: string): string {
   const who = `${name} ${gender === 'f' ? 'בת' : 'בן'} ${parent}${kind === 'neshama' ? (gender === 'f' ? ' ע״ה' : ' ז״ל') : ''}`;
   switch (kind) {
     case 'refuah': return `לרפואה שלמה של ${who}`;
@@ -93,6 +111,9 @@ export function girsaLine(kind: GirsaKind, gender: 'm' | 'f', name: string, pare
     case 'zivug': return `לזיווג הגון ל${who}`;
     case 'bracha': return `לברכה ולשמירה של ${who}`;
     case 'zera': return `לזרע של קיימא ל${who}`;
+    case 'zchut': return `לזכות ${who}`;
+    case 'parnasa': return `לפרנסה טובה ל${who}`;
+    case 'shalom_bayit': return `לשלום בית ל${who}`;
   }
 }
 

@@ -23,18 +23,18 @@ export class GirsaDedication {
   @Prop({ required: true, enum: GIRSA_KINDS })
   kind: GirsaKind;
 
-  /** בן or בת */
-  @Prop({ required: true, enum: ['m', 'f'] })
-  gender: 'm' | 'f';
+  /** בן or בת. None for "other", written in the giver's own words. */
+  @Prop({ enum: ['m', 'f'] })
+  gender?: 'm' | 'f';
 
-  @Prop({ required: true })
-  name: string;
+  @Prop()
+  name?: string;
 
   /** The mother's name. */
-  @Prop({ required: true })
-  parent: string;
+  @Prop()
+  parent?: string;
 
-  /** The Hebrew line, for the admin app (the Girsa app builds its own, in its language). */
+  /** The Hebrew line, for the admin app (the Girsa app builds its own, in its language, except for "other": this). */
   @Prop({ required: true })
   text: string;
 

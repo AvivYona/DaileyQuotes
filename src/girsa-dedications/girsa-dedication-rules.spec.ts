@@ -1,4 +1,4 @@
-import { MAX_DAYS_AHEAD, PENDING_HOLD_MS, GirsaRequestError, addDays, cleanContact, cleanName, girsaLine, holdsDay, parseGirsaRequest } from './girsa-dedication-rules';
+import { MAX_CUSTOM, MAX_DAYS_AHEAD, cleanCustom, PENDING_HOLD_MS, GirsaRequestError, addDays, cleanContact, cleanName, girsaLine, holdsDay, parseGirsaRequest } from './girsa-dedication-rules';
 
 const today = '2026-12-16';
 const good = { date: '2026-12-20', kind: 'refuah', gender: 'f', name: ' שרה  ', parent: 'רחל', contact: '050-1234567' };
@@ -53,5 +53,23 @@ describe('Girsa dedications', () => {
     expect(holdsDay({ status: 'pending', createdAt: new Date(now - 1000) }, now)).toBe(true);
     expect(holdsDay({ status: 'pending', createdAt: new Date(now - PENDING_HOLD_MS - 1) }, now)).toBe(false);
     expect(holdsDay({ status: 'rejected', createdAt: new Date(now) }, now)).toBe(false);
+  });
+
+  it('words the new kinds as Emuna does', () => {
+    expect(girsaLine('zchut', 'm', 'משה', 'שרה')).toBe('לזכות משה בן שרה');
+    expect(girsaLine('parnasa', 'f', 'רחל', 'לאה')).toBe('לפרנסה טובה לרחל בת לאה');
+    expect(girsaLine('shalom_bayit', 'm', 'דוד', 'חנה')).toBe('לשלום בית לדוד בן חנה');
+  });
+
+  it('takes a line in the giver\'s own words, without names, and only plain words', () => {
+    const own = parseGirsaRequest({ date: today, kind: 'other', text: '  לזכות  כל עם ישראל, בכל מקום ', contact: 'a@b.co', name: 'x' }, today);
+    expect(own).toEqual({ date: today, kind: 'other', custom: 'לזכות כל עם ישראל, בכל מקום', contact: 'a@b.co' });
+    const bad = (text: unknown) => () => parseGirsaRequest({ date: today, kind: 'other', text, contact: 'a@b.co' }, today);
+    expect(bad('אב')).toThrow(new GirsaRequestError('bad_custom'));
+    expect(bad('א'.repeat(MAX_CUSTOM + 1))).toThrow(new GirsaRequestError('bad_custom'));
+    expect(bad('ראו https://x.co')).toThrow(new GirsaRequestError('bad_custom'));
+    expect(bad('<b>שלום</b>')).toThrow(new GirsaRequestError('bad_custom'));
+    expect(bad(undefined)).toThrow(new GirsaRequestError('bad_custom'));
+    expect(cleanCustom('לעילוי נשמת הרב (זצ"ל)')).toBe('לעילוי נשמת הרב (זצ"ל)');
   });
 });
