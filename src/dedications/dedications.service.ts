@@ -19,11 +19,20 @@ const MAX_RANGE_DAYS = 31;
 /** The whole line shown in the app, prefix included: longer would be cut on the home screen's button. */
 export const MAX_TEXT = 38;
 
+/**
+ * What comes before the name, with how it joins: most take a space ("לרפואת משה"),
+ * the ones ending in ל join the name directly ("לשלום בית למשה").
+ */
 const PREFIX: Record<DedicationKind, string> = {
-  neshama: 'לעילוי נשמת',
-  refua: 'לרפואת',
-  hatzlacha: 'להצלחת',
-  zivug: 'לזיווג הגון של',
+  neshama: 'לעילוי נשמת ',
+  refua: 'לרפואת ',
+  hatzlacha: 'להצלחת ',
+  zivug: 'לזיווג הגון של ',
+  zchut: 'לזכות ',
+  bracha: 'לברכה והצלחה ל',
+  zera: 'לזרע של קיימא ל',
+  parnasa: 'לפרנסה טובה ל',
+  shalomBayit: 'לשלום בית ל',
   other: '',
 };
 
@@ -152,7 +161,7 @@ export class DedicationsService {
     if (!kind) throw new BadRequestException('סוג ההקדשה לא תקין');
     const names = clean(body.names, 200);
     if (!names) throw new BadRequestException('חסר למי ההקדשה');
-    const text = kind === 'other' ? names : `${PREFIX[kind]} ${names}`;
+    const text = PREFIX[kind] + names;
     if (text.length > MAX_TEXT) {
       throw new BadRequestException(`הנוסח ארוך מדי לאפליקציה (עד ${MAX_TEXT} תווים בכל השורה). נסו לקצר.`);
     }

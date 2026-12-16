@@ -3,7 +3,18 @@ import { Document } from 'mongoose';
 
 export type DedicationDocument = Dedication & Document;
 
-export const DEDICATION_KINDS = ['neshama', 'refua', 'hatzlacha', 'zivug', 'other'] as const;
+export const DEDICATION_KINDS = [
+  'neshama',
+  'refua',
+  'hatzlacha',
+  'zivug',
+  'zchut',
+  'bracha',
+  'zera',
+  'parnasa',
+  'shalomBayit',
+  'other',
+] as const;
 export type DedicationKind = (typeof DEDICATION_KINDS)[number];
 
 export const DEDICATION_STATUSES = ['pending', 'approved', 'rejected'] as const;
