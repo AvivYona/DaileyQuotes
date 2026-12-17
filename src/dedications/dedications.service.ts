@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
+import { formatDedicationDay, notifyAdmin } from '../push/admin-notify';
 import { Model } from 'mongoose';
 import {
   DEDICATION_KINDS,
@@ -186,6 +187,9 @@ export class DedicationsService {
       email,
       note,
       status: 'pending',
+    });
+    await notifyAdmin('בקשת הקדשה חדשה באמונה 🕯️', `${formatDedicationDay(date)}: ${text} · ${requesterName}`, {
+      topic: 'dedication-request',
     });
     return { ok: true, id: String(created._id), date, text };
   }

@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { BadRequestException, ConflictException, HttpException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model } from 'mongoose';
+import { formatDedicationDay, notifyAdmin } from '../push/admin-notify';
 import { GirsaDedication, GirsaDedicationDocument } from '../schemas/girsa-dedication.schema';
 import {
   GirsaRequestError,
@@ -74,6 +75,9 @@ export class GirsaDedicationsService {
         { date: input.date, kind: input.kind, text: input.custom, contact: input.contact }
       : { ...input, text: girsaLine(input.kind, input.gender, input.name, input.parent) };
     await this.model.create({ ...record, ipHash, status: 'pending' });
+    await notifyAdmin('בקשת הקדשה חדשה בגירסא 📖', `${formatDedicationDay(input.date)}: ${record.text}`, {
+      topic: 'girsa-dedication-request',
+    });
     return { ok: true, date: input.date };
   }
 
