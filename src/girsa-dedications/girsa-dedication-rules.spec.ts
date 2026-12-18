@@ -1,4 +1,4 @@
-import { MAX_CUSTOM, MAX_DAYS_AHEAD, cleanCustom, PENDING_HOLD_MS, GirsaRequestError, addDays, cleanContact, cleanName, girsaLine, holdsDay, parseGirsaRequest } from './girsa-dedication-rules';
+import { MAX_CUSTOM, MAX_DAYS_AHEAD, cleanCustom, PENDING_HOLD_MS, GirsaRequestError, addDays, cleanContact, cleanName, girsaLine, holdsDay, parseGirsaEdit, parseGirsaRequest } from './girsa-dedication-rules';
 
 const today = '2026-12-16';
 const good = { date: '2026-12-20', kind: 'refuah', gender: 'f', name: ' שרה  ', parent: 'רחל', contact: '050-1234567' };
@@ -71,5 +71,31 @@ describe('Girsa dedications', () => {
     expect(bad('<b>שלום</b>')).toThrow(new GirsaRequestError('bad_custom'));
     expect(bad(undefined)).toThrow(new GirsaRequestError('bad_custom'));
     expect(cleanCustom('לעילוי נשמת הרב (זצ"ל)')).toBe('לעילוי נשמת הרב (זצ"ל)');
+  });
+});
+
+describe('Girsa dedication edits', () => {
+  const named = { kind: 'refuah', gender: 'm', name: 'משה', parent: 'שרה' };
+
+  it('rewords a named one from its new name, keeping what was not sent', () => {
+    expect(parseGirsaEdit(named, { name: ' משה  חיים ' })).toEqual({
+      gender: 'm',
+      name: 'משה חיים',
+      parent: 'שרה',
+      text: 'לרפואה שלמה של משה חיים בן שרה',
+    });
+    expect(parseGirsaEdit(named, { gender: 'f', name: 'רבקה' })).toMatchObject({ text: 'לרפואה שלמה של רבקה בת שרה' });
+  });
+
+  it('refuses a bad name, parent or gender', () => {
+    expect(code(() => parseGirsaEdit(named, { name: 'א' }))).toBe('bad_name');
+    expect(code(() => parseGirsaEdit(named, { parent: 'https://x.co' }))).toBe('bad_parent');
+    expect(code(() => parseGirsaEdit(named, { gender: 'x' }))).toBe('bad_gender');
+  });
+
+  it('edits the whole line of an "other" one', () => {
+    expect(parseGirsaEdit({ kind: 'other' }, { text: ' לזכות  כל עם ישראל ' })).toEqual({ text: 'לזכות כל עם ישראל' });
+    expect(code(() => parseGirsaEdit({ kind: 'other' }, { text: 'x'.repeat(MAX_CUSTOM + 1) }))).toBe('bad_custom');
+    expect(code(() => parseGirsaEdit({ kind: 'other' }, {}))).toBe('bad_custom');
   });
 });

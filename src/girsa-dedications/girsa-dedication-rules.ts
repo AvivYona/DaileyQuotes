@@ -128,3 +128,29 @@ export function holdsDay(rec: { status?: unknown; createdAt?: unknown } | null |
   const at = rec.createdAt instanceof Date ? rec.createdAt.getTime() : typeof rec.createdAt === 'string' ? Date.parse(rec.createdAt) : 0;
   return now - at < PENDING_HOLD_MS;
 }
+
+/**
+ * An admin's edit of a dedication, checked. A named one keeps its kind and is
+ * edited by its gender, name and parent (any of them; the rest stay), and its
+ * line is worded again, so the app and the admin list agree. "other" is edited
+ * by its whole line.
+ */
+export function parseGirsaEdit(
+  current: { kind: string; gender?: unknown; name?: unknown; parent?: unknown },
+  body: unknown,
+): { gender: 'm' | 'f'; name: string; parent: string; text: string } | { text: string } {
+  const b = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>;
+  if (current.kind === 'other') {
+    const text = cleanCustom(b.text);
+    if (!text) throw new GirsaRequestError('bad_custom');
+    return { text };
+  }
+  if (!(GIRSA_KINDS as readonly string[]).includes(current.kind)) throw new GirsaRequestError('bad_kind');
+  const gender = b.gender ?? current.gender;
+  if (gender !== 'm' && gender !== 'f') throw new GirsaRequestError('bad_gender');
+  const name = cleanName(b.name ?? current.name);
+  if (!name) throw new GirsaRequestError('bad_name');
+  const parent = cleanName(b.parent ?? current.parent);
+  if (!parent) throw new GirsaRequestError('bad_parent');
+  return { gender, name, parent, text: girsaLine(current.kind as GirsaNamedKind, gender, name, parent) };
+}

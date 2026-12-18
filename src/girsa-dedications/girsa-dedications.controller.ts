@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from '@nestjs/common';
 import { PasswordProtected } from '../auth/password-protected.decorator';
 import { ParseMongoIdPipe } from '../common/pipes/parse-mongo-id.pipe';
 import { GirsaDedicationsService } from './girsa-dedications.service';
@@ -50,5 +50,11 @@ export class AdminGirsaDedicationsController {
   @HttpCode(200)
   reject(@Param('id', ParseMongoIdPipe) id: string) {
     return this.service.reject(id);
+  }
+
+  /** Fix the line: a named one by { gender?, name?, parent? }, "other" by { text }. */
+  @Patch(':id')
+  update(@Param('id', ParseMongoIdPipe) id: string, @Body() body: unknown) {
+    return this.service.update(id, body ?? {});
   }
 }

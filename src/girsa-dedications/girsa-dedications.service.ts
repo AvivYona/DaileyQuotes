@@ -5,7 +5,9 @@ import { Model } from 'mongoose';
 import { formatDedicationDay, notifyAdmin } from '../push/admin-notify';
 import { GirsaDedication, GirsaDedicationDocument } from '../schemas/girsa-dedication.schema';
 import {
+  GirsaRefusal,
   GirsaRequestError,
+  MAX_CUSTOM,
   MAX_DAYS_AHEAD,
   MAX_REQUESTS_PER_DAY,
   PENDING_HOLD_MS,
@@ -14,8 +16,20 @@ import {
   holdsDay,
   isRealDay,
   israelToday,
+  parseGirsaEdit,
   parseGirsaRequest,
 } from './girsa-dedication-rules';
+
+/** The admin app shows these as they are. */
+const EDIT_REFUSAL: Record<GirsaRefusal, string> = {
+  bad_date: 'תאריך לא תקין',
+  bad_kind: 'סוג ההקדשה לא תקין',
+  bad_gender: 'צריך לבחור בן או בת',
+  bad_name: 'השם לא תקין (2–24 אותיות)',
+  bad_parent: 'שם ההורה לא תקין (2–24 אותיות)',
+  bad_custom: `הנוסח לא תקין (4–${MAX_CUSTOM} תווים, אותיות וסימני פיסוק בלבד)`,
+  bad_contact: 'פרטי הקשר לא תקינים',
+};
 
 @Injectable()
 export class GirsaDedicationsService {
@@ -110,6 +124,22 @@ export class GirsaDedicationsService {
     item.decidedAt = new Date();
     await item.save();
     return { ok: true };
+  }
+
+  /** An admin's fix of the line (a typo, a name): approved or not, it keeps its day and status. */
+  async update(id: string, body: unknown) {
+    const item = await this.model.findById(id).exec();
+    if (!item) throw new NotFoundException('לא נמצא');
+    let changes;
+    try {
+      changes = parseGirsaEdit(item, body);
+    } catch (e) {
+      if (e instanceof GirsaRequestError) throw new BadRequestException(EDIT_REFUSAL[e.code]);
+      throw e;
+    }
+    item.set(changes);
+    await item.save();
+    return { ok: true, text: item.text };
   }
 
   async reject(id: string) {
