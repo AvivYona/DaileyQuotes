@@ -165,6 +165,9 @@ functions:
       - httpApi:
           path: /admin/girsa-dedications/{id}/reject
           method: post
+      - httpApi:
+          path: /admin/girsa-dedications/{id}
+          method: patch
       # Push announcements from the admin app: to one device, or queued for everyone.
       - httpApi:
           path: /admin/push/devices

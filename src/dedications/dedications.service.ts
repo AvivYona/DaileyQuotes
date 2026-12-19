@@ -158,8 +158,9 @@ export class DedicationsService {
     if (date < today) throw new BadRequestException('התאריך כבר עבר');
     if (date > addDays(today, MAX_DAYS_AHEAD)) throw new BadRequestException('אפשר לשריין עד שבוע קדימה');
     if (unseen(date)) throw new BadRequestException('ביום הזה האפליקציה סגורה כל היום. בחרו יום אחר.');
+    // "other" (free text) is no longer offered; it stays in the schema only for requests made before.
     const kind = DEDICATION_KINDS.includes(body.kind as DedicationKind) ? (body.kind as DedicationKind) : null;
-    if (!kind) throw new BadRequestException('סוג ההקדשה לא תקין');
+    if (!kind || kind === 'other') throw new BadRequestException('סוג ההקדשה לא תקין');
     const names = clean(body.names, 200);
     if (!names) throw new BadRequestException('חסר למי ההקדשה');
     const text = PREFIX[kind] + names;
