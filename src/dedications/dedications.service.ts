@@ -169,10 +169,11 @@ export class DedicationsService {
     }
     const requesterName = clean(body.requesterName, 40);
     if (!requesterName) throw new BadRequestException('חסר השם שלכם');
-    const phone = clean(body.phone, 20);
-    if (!phone || !/^[0-9+\-\s()]{7,20}$/.test(phone)) throw new BadRequestException('מספר הטלפון לא תקין');
+    // Mail is how we get back to them; the phone is optional.
     const email = clean(body.email, 80);
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('כתובת המייל לא תקינה');
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('כתובת המייל לא תקינה');
+    const phone = clean(body.phone, 20);
+    if (phone && !/^[0-9+\-\s()]{7,20}$/.test(phone)) throw new BadRequestException('מספר הטלפון לא תקין');
     const note = clean(body.note, 300);
 
     const taken = await this.model.exists({ date, ...this.activeFilter() });

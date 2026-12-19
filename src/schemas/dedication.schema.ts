@@ -46,8 +46,9 @@ export class Dedication {
   @Prop({ required: true })
   requesterName: string;
 
-  @Prop({ required: true })
-  phone: string;
+  /** Optional since mail became the way back to them (older requests have only a phone). */
+  @Prop()
+  phone?: string;
 
   @Prop()
   email?: string;
